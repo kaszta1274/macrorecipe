@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 	"github.com/kaszta1274/macrorecipe/internal/api/handler"
 	appmw "github.com/kaszta1274/macrorecipe/internal/api/middleware"
 	"github.com/kaszta1274/macrorecipe/internal/database"
@@ -13,9 +14,10 @@ import (
 )
 
 type ApiConfig struct {
-	DB          *database.Queries
-	TokenSecret string
-	UploadDir   string
+	DB             *database.Queries
+	TokenSecret    string
+	UploadDir      string
+	AllowedOrigins []string
 }
 
 func (cfg *ApiConfig) Router() http.Handler {
@@ -25,6 +27,16 @@ func (cfg *ApiConfig) Router() http.Handler {
 	r.Use(middleware.ClientIPFromRemoteAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+
+	if len(cfg.AllowedOrigins) > 0 {
+		r.Use(cors.Handler(cors.Options{
+			AllowedOrigins:   cfg.AllowedOrigins,
+			AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+			AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+			AllowCredentials: true,
+			MaxAge:           300,
+		}))
+	}
 
 	store := storage.NewLocalStorage(cfg.UploadDir)
 

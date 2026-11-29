@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -51,13 +52,15 @@ func main() {
 	}
 
 	uploadDir := os.Getenv("UPLOAD_DIR")
+	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
 
 	dbQueries := database.New(db)
 
 	cfg := api.ApiConfig{
-		DB:          dbQueries,
-		TokenSecret: tokenSecret,
-		UploadDir:   uploadDir,
+		DB:             dbQueries,
+		TokenSecret:    tokenSecret,
+		UploadDir:      uploadDir,
+		AllowedOrigins: allowedOrigins,
 	}
 
 	r := cfg.Router()
@@ -87,4 +90,19 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("forced shutdown: %s", err)
 	}
+}
+
+func parseAllowedOrigins(raw string) []string {
+	var origins []string
+	for part := range strings.SplitSeq(raw, ",") {
+		o := strings.TrimSpace(part)
+		if o == "" {
+			continue
+		}
+		if o == "*" {
+			log.Fatal("ALLOWED_ORIGINS must not contain '*' when credentials are enabled")
+		}
+		origins = append(origins, o)
+	}
+	return origins
 }
