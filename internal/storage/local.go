@@ -57,7 +57,7 @@ func (s *LocalStorage) SaveImage(w http.ResponseWriter, r *http.Request, fieldNa
 	if err != nil {
 		return "", ErrMissingFile
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	head := make([]byte, 512)
 	n, err := io.ReadFull(file, head)

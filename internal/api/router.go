@@ -42,7 +42,7 @@ func (cfg *ApiConfig) Router() http.Handler {
 	apiLimiter := appmw.RateLimitByUser(100, time.Minute)
 
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("OK"))
+		_, _ = w.Write([]byte("OK"))
 	})
 	r.Handle("/uploads/*", http.StripPrefix("/uploads/", store.FileServer()))
 

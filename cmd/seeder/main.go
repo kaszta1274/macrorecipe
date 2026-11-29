@@ -48,7 +48,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("could not connect to database: %s", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

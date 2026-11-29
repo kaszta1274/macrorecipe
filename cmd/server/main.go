@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	godotenv.Load()
+	_ = godotenv.Load()
 
 	dbURL := os.Getenv("DB_URL")
 	if dbURL == "" {
@@ -39,7 +39,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("could not connect to database: %s", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(10)

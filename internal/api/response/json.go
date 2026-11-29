@@ -18,7 +18,7 @@ func RespondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 		return
 	}
 	w.WriteHeader(code)
-	w.Write(data)
+	_, _ = w.Write(data)
 }
 
 func RespondWithError(w http.ResponseWriter, r *http.Request, code int, msg string, err error) {
