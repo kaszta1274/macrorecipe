@@ -18,6 +18,7 @@ type ApiConfig struct {
 	TokenSecret    string
 	UploadDir      string
 	AllowedOrigins []string
+	CookieSecure   bool
 }
 
 func (cfg *ApiConfig) Router() http.Handler {
@@ -40,7 +41,7 @@ func (cfg *ApiConfig) Router() http.Handler {
 
 	store := storage.NewLocalStorage(cfg.UploadDir)
 
-	userHandler := handler.NewUserHandler(cfg.DB, cfg.TokenSecret, store)
+	userHandler := handler.NewUserHandler(cfg.DB, cfg.TokenSecret, store, cfg.CookieSecure)
 	ingredientHandler := handler.NewIngredientHandler(cfg.DB, cfg.TokenSecret)
 	recipeHandler := handler.NewRecipeHandler(cfg.DB, store)
 	recipeIngredientHandler := handler.NewRecipeIngredientHandler(cfg.DB)
@@ -62,6 +63,8 @@ func (cfg *ApiConfig) Router() http.Handler {
 		r.Use(authLimiter)
 		r.Post("/register", userHandler.CreateUser)
 		r.Post("/login", userHandler.LoginUser)
+		r.Post("/refresh", userHandler.RefreshToken)
+		r.Post("/logout", userHandler.LogoutUser)
 	})
 
 	r.Route("/api", func(r chi.Router) {

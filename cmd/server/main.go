@@ -53,6 +53,7 @@ func main() {
 
 	uploadDir := os.Getenv("UPLOAD_DIR")
 	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
+	cookieSecure := strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE"))) != "false"
 
 	dbQueries := database.New(db)
 
@@ -61,6 +62,7 @@ func main() {
 		TokenSecret:    tokenSecret,
 		UploadDir:      uploadDir,
 		AllowedOrigins: allowedOrigins,
+		CookieSecure:   cookieSecure,
 	}
 
 	r := cfg.Router()

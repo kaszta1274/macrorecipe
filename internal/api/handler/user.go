@@ -69,22 +69,31 @@ type UserDeleteRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
+const (
+	accessTokenTTL    = 15 * time.Minute
+	refreshTokenTTL   = 30 * 24 * time.Hour
+	refreshCookieName = "refresh_token"
+	refreshCookiePath = "/api/auth"
+)
+
 type UserLoginResponse struct {
 	User
 	Token string `json:"token"`
 }
 
 type UserHandler struct {
-	DB          *database.Queries
-	TokenSecret string
-	Storage     *storage.LocalStorage
+	DB           *database.Queries
+	TokenSecret  string
+	Storage      *storage.LocalStorage
+	CookieSecure bool
 }
 
-func NewUserHandler(db *database.Queries, tokenSecret string, store *storage.LocalStorage) *UserHandler {
+func NewUserHandler(db *database.Queries, tokenSecret string, store *storage.LocalStorage, cookieSecure bool) *UserHandler {
 	return &UserHandler{
-		DB:          db,
-		TokenSecret: tokenSecret,
-		Storage:     store,
+		DB:           db,
+		TokenSecret:  tokenSecret,
+		Storage:      store,
+		CookieSecure: cookieSecure,
 	}
 }
 
@@ -162,16 +171,72 @@ func (h *UserHandler) LoginUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, err := auth.MakeJWTWithRole(user.ID, user.Role, h.TokenSecret, time.Hour)
-	if err != nil {
-		response.RespondWithError(w, r, http.StatusInternalServerError, "could not create access token", err)
+	h.issueSession(w, r, toUser(user))
+}
+
+func (h *UserHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(refreshCookieName)
+	if err != nil || cookie.Value == "" {
+		response.RespondWithError(w, r, http.StatusUnauthorized, "missing refresh token", nil)
 		return
 	}
 
-	response.RespondWithJSON(w, http.StatusOK, UserLoginResponse{
-		User:  toUser(user),
-		Token: accessToken,
+	tokenHash := auth.HashRefreshToken(cookie.Value)
+	row, err := h.DB.GetRefreshTokenWithUser(r.Context(), tokenHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		h.clearRefreshCookie(w)
+		response.RespondWithError(w, r, http.StatusUnauthorized, "invalid refresh token", nil)
+		return
+	}
+	if err != nil {
+		response.RespondWithError(w, r, http.StatusInternalServerError, "could not verify refresh token", err)
+		return
+	}
+
+	if row.RevokedAt.Valid {
+		// Replay of an already-revoked token indicates possible theft; revoke all sessions for this user.
+		revokeErr := h.DB.RevokeAllUserRefreshTokens(r.Context(), row.UserID)
+		h.clearRefreshCookie(w)
+		response.RespondWithError(w, r, http.StatusUnauthorized, "invalid refresh token", revokeErr)
+		return
+	}
+	if time.Now().After(row.ExpiresAt) {
+		h.clearRefreshCookie(w)
+		response.RespondWithError(w, r, http.StatusUnauthorized, "refresh token expired", nil)
+		return
+	}
+
+	if _, err := h.DB.RevokeRefreshToken(r.Context(), tokenHash); errors.Is(err, sql.ErrNoRows) {
+		h.clearRefreshCookie(w)
+		response.RespondWithError(w, r, http.StatusUnauthorized, "invalid refresh token", nil)
+		return
+	} else if err != nil {
+		response.RespondWithError(w, r, http.StatusInternalServerError, "could not rotate refresh token", err)
+		return
+	}
+
+	h.issueSession(w, r, User{
+		ID:        row.UserID,
+		Email:     row.Email,
+		Username:  row.Username,
+		Role:      row.Role,
+		AvatarURL: nullStringPtr(row.AvatarUrl),
+		CreatedAt: row.UserCreatedAt,
+		UpdatedAt: row.UserUpdatedAt,
 	})
+}
+
+func (h *UserHandler) LogoutUser(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(refreshCookieName); err == nil && cookie.Value != "" {
+		_, err := h.DB.RevokeRefreshToken(r.Context(), auth.HashRefreshToken(cookie.Value))
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			response.RespondWithError(w, r, http.StatusInternalServerError, "could not revoke refresh token", err)
+			return
+		}
+	}
+
+	h.clearRefreshCookie(w)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *UserHandler) GetMe(w http.ResponseWriter, r *http.Request) {
@@ -314,6 +379,12 @@ func (h *UserHandler) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := h.DB.RevokeAllUserRefreshTokens(r.Context(), user.ID); err != nil {
+		response.RespondWithError(w, r, http.StatusInternalServerError, "could not revoke refresh tokens", err)
+		return
+	}
+	h.clearRefreshCookie(w)
+
 	response.RespondWithJSON(w, http.StatusOK, User{
 		ID:        updatedUser.ID,
 		Email:     updatedUser.Email,
@@ -440,7 +511,63 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		deleteImageBestEffort(r.Context(), h.Storage, user.AvatarUrl.String)
 	}
 
+	h.clearRefreshCookie(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *UserHandler) issueSession(w http.ResponseWriter, r *http.Request, user User) {
+	rawToken, tokenHash, err := auth.GenerateRefreshToken()
+	if err != nil {
+		response.RespondWithError(w, r, http.StatusInternalServerError, "could not create refresh token", err)
+		return
+	}
+
+	expiresAt := time.Now().UTC().Add(refreshTokenTTL)
+	if err := h.DB.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+		TokenHash: tokenHash,
+		UserID:    user.ID,
+		ExpiresAt: expiresAt,
+	}); err != nil {
+		response.RespondWithError(w, r, http.StatusInternalServerError, "could not store refresh token", err)
+		return
+	}
+
+	accessToken, err := auth.MakeJWTWithRole(user.ID, user.Role, h.TokenSecret, accessTokenTTL)
+	if err != nil {
+		response.RespondWithError(w, r, http.StatusInternalServerError, "could not create access token", err)
+		return
+	}
+
+	h.setRefreshCookie(w, rawToken, expiresAt)
+	response.RespondWithJSON(w, http.StatusOK, UserLoginResponse{
+		User:  user,
+		Token: accessToken,
+	})
+}
+
+func (h *UserHandler) setRefreshCookie(w http.ResponseWriter, raw string, expiresAt time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     refreshCookieName,
+		Value:    raw,
+		Path:     refreshCookiePath,
+		Expires:  expiresAt,
+		MaxAge:   int(refreshTokenTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   h.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (h *UserHandler) clearRefreshCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     refreshCookieName,
+		Value:    "",
+		Path:     refreshCookiePath,
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   h.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func toUser(user database.User) User {
