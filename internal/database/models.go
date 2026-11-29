@@ -106,6 +106,14 @@ type RecipeIngredient struct {
 	UpdatedAt    time.Time
 }
 
+type RefreshToken struct {
+	TokenHash string
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+	RevokedAt sql.NullTime
+	CreatedAt time.Time
+}
+
 type User struct {
 	ID           uuid.UUID
 	Email        string
