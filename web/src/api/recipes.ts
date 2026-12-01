@@ -3,9 +3,17 @@ import type {
   CommentItem,
   Ingredient,
   Page,
+  Recipe,
   RecipeDetail,
   RecipeSummary,
 } from './types'
+
+export interface RecipePayload {
+  name: string
+  description: string
+  instructions: string
+  portions: number
+}
 
 export interface ListRecipesParams {
   page?: number
@@ -40,8 +48,66 @@ export function getRecipe(id: string): Promise<RecipeDetail> {
   return apiFetch<RecipeDetail>(`/api/recipes/${id}`)
 }
 
+export function createRecipe(payload: RecipePayload): Promise<Recipe> {
+  return apiFetch<Recipe>('/api/recipes', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateRecipe(id: string, payload: RecipePayload): Promise<Recipe> {
+  return apiFetch<Recipe>(`/api/recipes/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function deleteRecipe(id: string): Promise<void> {
   return apiFetch<void>(`/api/recipes/${id}`, { method: 'DELETE' })
+}
+
+export function addRecipeIngredient(
+  recipeId: string,
+  ingredientId: string,
+  amount: number,
+): Promise<void> {
+  return apiFetch<void>(`/api/recipes/${recipeId}/ingredients`, {
+    method: 'POST',
+    body: JSON.stringify({ ingredient_id: ingredientId, amount }),
+  })
+}
+
+export function updateRecipeIngredient(
+  recipeId: string,
+  ingredientId: string,
+  amount: number,
+): Promise<void> {
+  return apiFetch<void>(`/api/recipes/${recipeId}/ingredients/${ingredientId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ amount }),
+  })
+}
+
+export function deleteRecipeIngredient(recipeId: string, ingredientId: string): Promise<void> {
+  return apiFetch<void>(`/api/recipes/${recipeId}/ingredients/${ingredientId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function uploadRecipeImage(
+  recipeId: string,
+  file: File,
+): Promise<{ image_url: string | null }> {
+  const form = new FormData()
+  form.append('image', file)
+  return apiFetch<{ image_url: string | null }>(`/api/recipes/${recipeId}/image`, {
+    method: 'PUT',
+    body: form,
+  })
+}
+
+export function deleteRecipeImage(recipeId: string): Promise<void> {
+  return apiFetch<void>(`/api/recipes/${recipeId}/image`, { method: 'DELETE' })
 }
 
 export function likeRecipe(id: string): Promise<void> {

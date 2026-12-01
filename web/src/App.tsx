@@ -6,6 +6,7 @@ import { ExplorePage } from './pages/ExplorePage'
 import { FeedPage } from './pages/FeedPage'
 import { LoginPage } from './pages/LoginPage'
 import { RecipeDetailPage } from './pages/RecipeDetailPage'
+import { RecipeFormPage } from './pages/RecipeFormPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 function FullPageSpinner() {
@@ -70,25 +71,9 @@ export default function App() {
             <Route element={<Layout />}>
               <Route index element={<ExplorePage />} />
               <Route path="/feed" element={<FeedPage />} />
+              <Route path="/recipes/new" element={<RecipeFormPage key="new" />} />
               <Route path="/recipes/:id" element={<RecipeDetailPage />} />
-              <Route
-                path="/recipes/new"
-                element={
-                  <PlaceholderPage
-                    title="New Recipe"
-                    description="The recipe builder with live macro preview is coming in Phase 3."
-                  />
-                }
-              />
-              <Route
-                path="/recipes/:id/edit"
-                element={
-                  <PlaceholderPage
-                    title="Edit Recipe"
-                    description="The recipe editor is coming in Phase 3."
-                  />
-                }
-              />
+              <Route path="/recipes/:id/edit" element={<RecipeFormPage />} />
               <Route
                 path="/users/:id"
                 element={
