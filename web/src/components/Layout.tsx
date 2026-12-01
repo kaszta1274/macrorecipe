@@ -10,8 +10,8 @@ import {
   User as UserIcon,
 } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { mediaUrl } from '../api/client'
 import { useAuth } from '../context/useAuth'
+import { Avatar } from './Avatar'
 import { BrandLogo } from './BrandLogo'
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
@@ -28,9 +28,6 @@ export function Layout() {
   const [signingOut, setSigningOut] = useState(false)
 
   if (!user) return null
-
-  const avatarSrc = mediaUrl(user.avatar_url)
-  const initial = user.username.slice(0, 1).toUpperCase()
 
   async function handleLogout() {
     setSigningOut(true)
@@ -106,19 +103,7 @@ export function Layout() {
               className="btn btn-ghost gap-2 px-2"
               aria-label="Account menu"
             >
-              {avatarSrc ? (
-                <div className="avatar">
-                  <div className="w-8 rounded-full">
-                    <img src={avatarSrc} alt={user.username} />
-                  </div>
-                </div>
-              ) : (
-                <div className="avatar avatar-placeholder">
-                  <div className="bg-neutral text-neutral-content w-8 rounded-full text-xs font-semibold">
-                    <span>{initial}</span>
-                  </div>
-                </div>
-              )}
+              <Avatar username={user.username} avatarUrl={user.avatar_url} size="sm" />
               <span className="hidden sm:inline text-sm font-medium">{user.username}</span>
             </div>
             <ul

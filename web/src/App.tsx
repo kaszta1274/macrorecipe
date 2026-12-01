@@ -2,7 +2,10 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { Layout } from './components/Layout'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/useAuth'
+import { ExplorePage } from './pages/ExplorePage'
+import { FeedPage } from './pages/FeedPage'
 import { LoginPage } from './pages/LoginPage'
+import { RecipeDetailPage } from './pages/RecipeDetailPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 function FullPageSpinner() {
@@ -65,30 +68,24 @@ export default function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
-              <Route
-                index
-                element={
-                  <PlaceholderPage
-                    title="Explore Recipes"
-                    description="Recipe search, ingredient filters, and paginated summaries are coming in Phase 2."
-                  />
-                }
-              />
-              <Route
-                path="/feed"
-                element={
-                  <PlaceholderPage
-                    title="Following Feed"
-                    description="Recipes from people you follow are coming in Phase 2."
-                  />
-                }
-              />
+              <Route index element={<ExplorePage />} />
+              <Route path="/feed" element={<FeedPage />} />
+              <Route path="/recipes/:id" element={<RecipeDetailPage />} />
               <Route
                 path="/recipes/new"
                 element={
                   <PlaceholderPage
                     title="New Recipe"
                     description="The recipe builder with live macro preview is coming in Phase 3."
+                  />
+                }
+              />
+              <Route
+                path="/recipes/:id/edit"
+                element={
+                  <PlaceholderPage
+                    title="Edit Recipe"
+                    description="The recipe editor is coming in Phase 3."
                   />
                 }
               />
