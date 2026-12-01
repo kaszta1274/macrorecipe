@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { ApiError, login, type LoginResponse } from '../api/client'
+import { BrandLogo } from '../components/BrandLogo'
 
 interface LoginPageProps {
   onLogin: (session: LoginResponse) => void
@@ -33,8 +34,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     <main className="min-h-screen bg-base-200 flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
-          <h1 className="text-3xl font-bold">MacroRecipe</h1>
-          <p className="text-base-content/70 mt-1">Sign in to your account</p>
+          <h1 className="inline-flex justify-center">
+            <BrandLogo size="lg" />
+          </h1>
+          <p className="text-base-content/70 mt-2">Sign in to your account</p>
         </div>
 
         <h2 className="text-base font-semibold mb-2 px-1">Login</h2>

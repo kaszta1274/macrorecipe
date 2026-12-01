@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { logout, refreshSession, type LoginResponse } from './api/client'
+import { BrandLogo } from './components/BrandLogo'
 import { LoginPage } from './pages/LoginPage'
 
 export default function App() {
@@ -50,7 +51,7 @@ export default function App() {
     <div className="min-h-screen bg-base-200">
       <header className="navbar bg-base-100 border-b border-base-300 px-4">
         <div className="flex-1">
-          <span className="text-xl font-bold">MacroRecipe</span>
+          <BrandLogo />
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-base-content/70">{session.username}</span>
