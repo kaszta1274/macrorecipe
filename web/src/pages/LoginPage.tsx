@@ -1,12 +1,20 @@
 import { useState, type SubmitEvent } from 'react'
-import { ApiError, login, type LoginResponse } from '../api/client'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { ApiError, login } from '../api/client'
 import { BrandLogo } from '../components/BrandLogo'
+import { useAuth } from '../context/useAuth'
 
-interface LoginPageProps {
-  onLogin: (session: LoginResponse) => void
+interface LoginLocationState {
+  from?: string
+  notice?: string
 }
 
-export function LoginPage({ onLogin }: LoginPageProps) {
+export function LoginPage() {
+  const { setSession } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const state = (location.state as LoginLocationState | null) ?? null
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -18,7 +26,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     setSubmitting(true)
     try {
       const session = await login(email, password)
-      onLogin(session)
+      setSession(session)
+      navigate(state?.from ?? '/', { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)
@@ -46,6 +55,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           onSubmit={handleSubmit}
           className="fieldset bg-base-100 border-base-300 rounded-box border p-6 shadow-sm"
         >
+          {state?.notice && !error && (
+            <div role="status" className="alert alert-success alert-soft text-sm mb-2">
+              <span>{state.notice}</span>
+            </div>
+          )}
+
           {error && (
             <div role="alert" className="alert alert-error alert-soft text-sm mb-2">
               <span>{error}</span>
@@ -89,6 +104,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
+
+        <p className="text-center text-sm text-base-content/70 mt-4">
+          Don&apos;t have an account?{' '}
+          <Link to="/register" className="link link-primary font-medium">
+            Create one
+          </Link>
+        </p>
       </div>
     </main>
   )
