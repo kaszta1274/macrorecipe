@@ -5,6 +5,7 @@ import { useAuth } from './context/useAuth'
 import { ExplorePage } from './pages/ExplorePage'
 import { FeedPage } from './pages/FeedPage'
 import { LoginPage } from './pages/LoginPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { RecipeDetailPage } from './pages/RecipeDetailPage'
 import { RecipeFormPage } from './pages/RecipeFormPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -74,15 +75,7 @@ export default function App() {
               <Route path="/recipes/new" element={<RecipeFormPage key="new" />} />
               <Route path="/recipes/:id" element={<RecipeDetailPage />} />
               <Route path="/recipes/:id/edit" element={<RecipeFormPage />} />
-              <Route
-                path="/users/:id"
-                element={
-                  <PlaceholderPage
-                    title="User Profile"
-                    description="User profiles, recipes, likes, and follow lists are coming in Phase 4."
-                  />
-                }
-              />
+              <Route path="/users/:id" element={<ProfilePage />} />
               <Route
                 path="/settings"
                 element={
