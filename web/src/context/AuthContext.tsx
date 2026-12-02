@@ -6,20 +6,23 @@ import { AuthContext } from './useAuth'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<LoginResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authNotice, setAuthNotice] = useState<string | null>(null)
   const tokenRef = useRef<string | null>(null)
 
   const setSession = useCallback((next: LoginResponse) => {
     tokenRef.current = next.token
     setSessionState(next)
+    setAuthNotice(null)
   }, [])
 
   const updateUser = useCallback((user: User) => {
     setSessionState((prev) => (prev ? { ...prev, ...user } : null))
   }, [])
 
-  const clearSession = useCallback(() => {
+  const clearSession = useCallback((notice?: string) => {
     tokenRef.current = null
     setSessionState(null)
+    setAuthNotice(notice ?? null)
   }, [])
 
   const signOut = useCallback(async () => {
@@ -67,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: session,
         token: session?.token ?? null,
         loading,
+        authNotice,
         setSession,
         updateUser,
         clearSession,

@@ -10,10 +10,11 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
-  const { setSession } = useAuth()
+  const { authNotice, setSession } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const state = (location.state as LoginLocationState | null) ?? null
+  const notice = state?.notice ?? authNotice
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -55,9 +56,9 @@ export function LoginPage() {
           onSubmit={handleSubmit}
           className="fieldset bg-base-100 border-base-300 rounded-box border p-6 shadow-sm"
         >
-          {state?.notice && !error && (
+          {notice && !error && (
             <div role="status" className="alert alert-success alert-soft text-sm mb-2">
-              <span>{state.notice}</span>
+              <span>{notice}</span>
             </div>
           )}
 

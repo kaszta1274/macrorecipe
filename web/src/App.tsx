@@ -9,6 +9,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { RecipeDetailPage } from './pages/RecipeDetailPage'
 import { RecipeFormPage } from './pages/RecipeFormPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 function FullPageSpinner() {
   return (
@@ -29,12 +30,13 @@ function PublicOnlyRoute() {
 }
 
 function ProtectedRoute() {
-  const { user, loading } = useAuth()
+  const { user, loading, authNotice } = useAuth()
   const location = useLocation()
 
   if (loading) return <FullPageSpinner />
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+    const state = authNotice ? undefined : { from: location.pathname + location.search }
+    return <Navigate to="/login" replace state={state} />
   }
   return <Outlet />
 }
@@ -76,15 +78,7 @@ export default function App() {
               <Route path="/recipes/:id" element={<RecipeDetailPage />} />
               <Route path="/recipes/:id/edit" element={<RecipeFormPage />} />
               <Route path="/users/:id" element={<ProfilePage />} />
-              <Route
-                path="/settings"
-                element={
-                  <PlaceholderPage
-                    title="Account Settings"
-                    description="Avatar upload, username/password update, and account deletion are coming in Phase 4."
-                  />
-                }
-              />
+              <Route path="/settings" element={<SettingsPage />} />
 
               <Route element={<AdminRoute />}>
                 <Route

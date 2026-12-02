@@ -5,9 +5,10 @@ export interface AuthContextValue {
   user: User | null
   token: string | null
   loading: boolean
+  authNotice: string | null
   setSession: (session: LoginResponse) => void
   updateUser: (user: User) => void
-  clearSession: () => void
+  clearSession: (notice?: string) => void
   signOut: () => Promise<void>
 }
 
