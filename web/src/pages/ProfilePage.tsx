@@ -195,11 +195,13 @@ export function ProfilePage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`tab flex-1 gap-1.5 ${tab === t.id ? 'tab-active font-medium' : ''}`}
+            className={`tab flex-1 gap-1.5 px-2 text-xs sm:text-sm whitespace-nowrap ${
+              tab === t.id ? 'tab-active font-medium' : ''
+            }`}
           >
             <span>{t.label}</span>
             {t.count !== undefined && (
-              <span className="badge badge-xs bg-base-200 text-base-content border-base-300">
+              <span className="hidden sm:inline-flex badge badge-xs bg-base-200 text-base-content border-base-300">
                 {t.count}
               </span>
             )}
