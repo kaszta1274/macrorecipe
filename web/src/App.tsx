@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { Layout } from './components/Layout'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/useAuth'
+import { AdminIngredientsPage } from './pages/AdminIngredientsPage'
 import { ExplorePage } from './pages/ExplorePage'
 import { FeedPage } from './pages/FeedPage'
 import { LoginPage } from './pages/LoginPage'
@@ -49,17 +50,6 @@ function AdminRoute() {
   return <Outlet />
 }
 
-function PlaceholderPage({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="card bg-base-100 border border-base-300 shadow-sm">
-      <div className="card-body">
-        <h1 className="card-title text-2xl">{title}</h1>
-        <p className="text-base-content/70">{description}</p>
-      </div>
-    </div>
-  )
-}
-
 export default function App() {
   return (
     <BrowserRouter>
@@ -81,15 +71,7 @@ export default function App() {
               <Route path="/settings" element={<SettingsPage />} />
 
               <Route element={<AdminRoute />}>
-                <Route
-                  path="/admin/ingredients"
-                  element={
-                    <PlaceholderPage
-                      title="Admin Ingredients"
-                      description="Admin ingredient management is coming in Phase 5."
-                    />
-                  }
-                />
+                <Route path="/admin/ingredients" element={<AdminIngredientsPage />} />
               </Route>
             </Route>
           </Route>
