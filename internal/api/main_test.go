@@ -206,4 +206,31 @@ func TestSeederIdempotency(t *testing.T) {
 			t.Fatalf("follows not idempotent: got %+v", again.Follows)
 		}
 	})
+
+	t.Run("SeedDevData", func(t *testing.T) {
+		q := newTestTxQueries(t)
+		first, err := seeder.SeedDevData(context.Background(), q, testAdminEmail, testAdminPassword)
+		if err != nil {
+			t.Fatalf("first SeedDevData failed: %v", err)
+		}
+		if len(first.Users) <= len(testSeed.Users) || len(first.Recipes) <= 12 || len(first.Ingredients) <= len(testSeed.Ingredients) {
+			t.Fatalf("unexpected dev seed counts: users=%d ingredients=%d recipes=%d",
+				len(first.Users), len(first.Ingredients), len(first.Recipes))
+		}
+
+		again, err := seeder.SeedDevData(context.Background(), q, testAdminEmail, testAdminPassword)
+		if err != nil {
+			t.Fatalf("second SeedDevData failed: %v", err)
+		}
+		if len(again.Users) != len(first.Users) ||
+			len(again.Ingredients) != len(first.Ingredients) ||
+			len(again.Recipes) != len(first.Recipes) ||
+			len(again.Likes) != len(first.Likes) ||
+			len(again.Comments) != len(first.Comments) ||
+			len(again.Follows) != len(first.Follows) {
+			t.Fatalf("SeedDevData not idempotent: first=(%d,%d,%d,%d,%d,%d) again=(%d,%d,%d,%d,%d,%d)",
+				len(first.Users), len(first.Ingredients), len(first.Recipes), len(first.Likes), len(first.Comments), len(first.Follows),
+				len(again.Users), len(again.Ingredients), len(again.Recipes), len(again.Likes), len(again.Comments), len(again.Follows))
+		}
+	})
 }

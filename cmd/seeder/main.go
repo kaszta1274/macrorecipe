@@ -74,16 +74,19 @@ func main() {
 		}
 		log.Printf("Seeding (prod) completed: admin=%s ingredients=%d", data.Admin.Email, len(data.Ingredients))
 	case "dev":
-		data, err := seeder.SeedTestData(ctx, dbQueries, adminEmail, adminPassword)
+		data, err := seeder.SeedDevData(ctx, dbQueries, adminEmail, adminPassword)
 		if err != nil {
 			log.Fatalf("seeding error: %s", err)
 		}
 		log.Printf(
-			"Seeding (dev) completed: admin=%s users=%d ingredients=%d recipes=%d",
+			"Seeding (dev) completed: admin=%s users=%d ingredients=%d recipes=%d likes=%d comments=%d follows=%d",
 			data.Admin.Email,
 			len(data.Users),
 			len(data.Ingredients),
 			len(data.Recipes),
+			len(data.Likes),
+			len(data.Comments),
+			len(data.Follows),
 		)
 	}
 }

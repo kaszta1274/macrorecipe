@@ -50,8 +50,40 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		return SeedData{}, err
 	}
 
-	data.Users = make([]database.User, 0, len(testUsers))
-	for _, u := range testUsers {
+	return seedFixtures(ctx, db, data, nil, testUsers, testRecipes, testLikes, testComments, testFollows)
+}
+
+// SeedDevData builds on SeedTestData with extra users, ingredients, recipes, and social activity
+// for local development and demos without changing the small fixture used by integration tests.
+func SeedDevData(ctx context.Context, db *database.Queries, adminEmail, adminPassword string) (SeedData, error) {
+	data, err := SeedTestData(ctx, db, adminEmail, adminPassword)
+	if err != nil {
+		return SeedData{}, err
+	}
+
+	return seedFixtures(ctx, db, data, devExtraIngredients, devExtraUsers, devExtraRecipes, devExtraLikes, devExtraComments, devExtraFollows)
+}
+
+func seedFixtures(
+	ctx context.Context,
+	db *database.Queries,
+	data SeedData,
+	extraIngredients []database.CreateIngredientParams,
+	users []seedUser,
+	recipes []seedRecipe,
+	likes []seedLike,
+	comments []seedComment,
+	follows []seedFollow,
+) (SeedData, error) {
+	for _, ingParams := range extraIngredients {
+		ing, err := ensureIngredient(ctx, db, ingParams)
+		if err != nil {
+			return SeedData{}, fmt.Errorf("seed ingredient %q: %w", ingParams.Name, err)
+		}
+		data.Ingredients[ing.Name] = ing
+	}
+
+	for _, u := range users {
 		user, err := ensureUser(ctx, db, u.email, u.username, u.password, database.UserRoleUser)
 		if err != nil {
 			return SeedData{}, fmt.Errorf("seed user %q: %w", u.email, err)
@@ -59,10 +91,10 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		data.Users = append(data.Users, user)
 	}
 
-	// shortcut: assumes seeded test users have <=100 recipes; add a dedicated query if that grows.
+	// shortcut: assumes seeded users have <=100 recipes; add a dedicated query if that grows.
 	existingByOwner := make(map[uuid.UUID]map[string]database.Recipe, len(data.Users))
 	for _, owner := range data.Users {
-		recipes, err := db.ListRecipesByUserId(ctx, database.ListRecipesByUserIdParams{
+		existing, err := db.ListRecipesByUserId(ctx, database.ListRecipesByUserIdParams{
 			UserID:      owner.ID,
 			Limit:       100,
 			Offset:      0,
@@ -71,18 +103,18 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		if err != nil {
 			return SeedData{}, fmt.Errorf("list recipes for %q: %w", owner.Email, err)
 		}
-		byName := make(map[string]database.Recipe, len(recipes))
-		for _, r := range recipes {
+		byName := make(map[string]database.Recipe, len(existing))
+		for _, r := range existing {
 			byName[r.Name] = r
 		}
 		existingByOwner[owner.ID] = byName
 	}
 
-	data.Recipes = make([]database.Recipe, 0, len(testRecipes))
-	for _, sr := range testRecipes {
+	for _, sr := range recipes {
 		owner := data.Users[sr.ownerIndex]
 		recipe, exists := existingByOwner[owner.ID][sr.name]
 		if !exists {
+			var err error
 			recipe, err = db.CreateRecipe(ctx, database.CreateRecipeParams{
 				UserID:       owner.ID,
 				Name:         sr.name,
@@ -119,8 +151,7 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		}
 	}
 
-	data.Likes = make([]database.Like, 0, len(testLikes))
-	for _, sl := range testLikes {
+	for _, sl := range likes {
 		user := data.Users[sl.userIndex]
 		recipe := data.Recipes[sl.recipeIndex]
 		like, err := db.GetLikeById(ctx, database.GetLikeByIdParams{
@@ -146,7 +177,7 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 	}
 	existingCommentsByRecipe := make(map[uuid.UUID]map[commentKey]database.Comment, len(data.Recipes))
 	for _, recipe := range data.Recipes {
-		comments, err := db.ListCommentsByRecipeId(ctx, database.ListCommentsByRecipeIdParams{
+		existing, err := db.ListCommentsByRecipeId(ctx, database.ListCommentsByRecipeIdParams{
 			RecipeID: recipe.ID,
 			Limit:    100,
 			Offset:   0,
@@ -154,8 +185,8 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		if err != nil {
 			return SeedData{}, fmt.Errorf("list comments for %q: %w", recipe.Name, err)
 		}
-		byKey := make(map[commentKey]database.Comment, len(comments))
-		for _, c := range comments {
+		byKey := make(map[commentKey]database.Comment, len(existing))
+		for _, c := range existing {
 			byKey[commentKey{userID: c.UserID, body: c.Body}] = database.Comment{
 				ID:        c.ID,
 				UserID:    c.UserID,
@@ -168,13 +199,13 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		existingCommentsByRecipe[recipe.ID] = byKey
 	}
 
-	data.Comments = make([]database.Comment, 0, len(testComments))
-	for _, sc := range testComments {
+	for _, sc := range comments {
 		user := data.Users[sc.userIndex]
 		recipe := data.Recipes[sc.recipeIndex]
 		key := commentKey{userID: user.ID, body: sc.body}
 		comment, exists := existingCommentsByRecipe[recipe.ID][key]
 		if !exists {
+			var err error
 			comment, err = db.CreateComment(ctx, database.CreateCommentParams{
 				UserID:   user.ID,
 				RecipeID: recipe.ID,
@@ -188,8 +219,7 @@ func SeedTestData(ctx context.Context, db *database.Queries, adminEmail, adminPa
 		data.Comments = append(data.Comments, comment)
 	}
 
-	data.Follows = make([]database.Follow, 0, len(testFollows))
-	for _, sf := range testFollows {
+	for _, sf := range follows {
 		follower := data.Users[sf.followerIndex]
 		following := data.Users[sf.followingIndex]
 		follow, err := db.GetFollowById(ctx, database.GetFollowByIdParams{
