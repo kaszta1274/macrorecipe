@@ -1,46 +1,75 @@
 # macrorecipe
 
-REST API for sharing recipes with automatic macronutrient calculations (total and per portion), ingredient filtering, likes, comments, follows, and image uploads.
+Full-stack web platform for sharing recipes with automatic macronutrient calculations (total and per portion), ingredient filtering, likes, comments, follows, image uploads, and admin ingredient management.
 
-**Stack:** Go 1.27, Chi v5, PostgreSQL, sqlc, goose, Argon2id, JWT + rotating `HttpOnly` refresh cookies.
+**Stack:** Go 1.27, Chi v5, PostgreSQL, sqlc, goose, Argon2id, JWT + rotating `HttpOnly` refresh cookies, React 19, TypeScript, Vite, Tailwind CSS v4, DaisyUI v5.
 
 ## Quick Start
 
-### Prerequisites
+### Docker Compose (Full Stack)
+Runs PostgreSQL, database migrations, seeding, the Go API, and the built React frontend on `http://localhost:8080`:
+
+```bash
+# Default (admin + starter ingredients)
+docker compose up --build
+
+# Demo mode (adds sample users, recipes, likes, comments, and follows)
+SEED_MODE=dev docker compose up --build
+
+# Reset and re-seed demo data while running
+docker compose exec app seeder -mode=dev -reset
+```
+
+Compose automatically reads overrides from `.env` (if present) while keeping `DB_URL` and `UPLOAD_DIR` scoped to the container network/volumes. For production deployments behind HTTPS, set `TOKEN_SECRET`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, and `COOKIE_SECURE=true`.
+
+### Local Development
+#### Prerequisites
 - Go 1.27+
+- Node.js 22+
 - PostgreSQL 16+
 - [`goose`](https://github.com/pressly/goose) (migrations) and [`sqlc`](https://sqlc.dev/) (only needed when editing `db/queries/*.sql`)
 
-### Setup
-1. Copy the example environment file and fill in your local PostgreSQL credentials:
+#### Setup
+1. Copy the example environment files and fill in your local PostgreSQL credentials:
    ```bash
    cp .env.example .env
+   cp web/.env.example web/.env.local
    ```
-2. Run database migrations (repeat with `$TEST_DB_URL` for your test database):
+2. Install frontend dependencies:
+   ```bash
+   npm --prefix web ci
+   ```
+3. Run database migrations (repeat with `$TEST_DB_URL` for your test database):
    ```bash
    source .env
    goose -dir db/migration postgres "$DB_URL" up
    ```
-3. Seed starter data (admin + 12 starter ingredients; `-mode=dev` also seeds sample users, recipes, likes, comments, and follows):
+4. Seed starter data (admin + starter ingredients; `-mode=dev` also seeds sample users, recipes, likes, comments, and follows):
    ```bash
    go run ./cmd/seeder -mode=dev
    # Reset and re-seed dev data:
    go run ./cmd/seeder -mode=dev -reset
    ```
-4. Start the server:
+5. Start both backend (`:8080`) and frontend (`:5173`) dev servers:
    ```bash
-   go run ./cmd/server
+   ./dev.sh
+   # Or seed dev data first, then start:
+   ./dev.sh --seed
    ```
 
 ## Testing & Quality
 
 ```bash
-# Full unit + PostgreSQL integration suite (requires TEST_DB_URL != DB_URL)
+# Backend: unit + PostgreSQL integration suite (requires TEST_DB_URL != DB_URL)
 go test -race -count=1 ./...
 
-# Formatting & linter (same checks as GitHub Actions CI)
+# Backend: formatting & linter (same checks as GitHub Actions CI)
 test -z "$(gofmt -l .)"
 golangci-lint run
+
+# Frontend: linter & production build (same checks as GitHub Actions CI)
+npm --prefix web run lint
+npm --prefix web run build
 
 # Regenerate database code after editing db/queries/*.sql or db/migration/*.sql
 sqlc generate
@@ -68,7 +97,8 @@ Handler request/response structs in [`internal/api/handler/`](internal/api/handl
 ### Auth & Health
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| `GET` | `/` | Public | Health check (`OK`) |
+| `GET` | `/healthz` | Public | Health check (`OK`) |
+| `GET` | `/` | Public | Health check (`OK`), or SPA `index.html` when `STATIC_DIR` is set |
 | `GET` | `/uploads/*` | Public | Uploaded avatars and recipe images |
 | `POST` | `/api/auth/register` | Public | Register user (`201 User`) |
 | `POST` | `/api/auth/login` | Public | Returns `{ ...user, token }` + sets `refresh_token` cookie |

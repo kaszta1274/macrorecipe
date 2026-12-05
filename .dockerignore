@@ -1,0 +1,13 @@
+.git
+.github
+**/.env
+**/.env.*
+uploads/
+web/node_modules/
+web/dist/
+*.test
+*.out
+coverage.*
+README.md
+dev.sh
+sqlc.yaml

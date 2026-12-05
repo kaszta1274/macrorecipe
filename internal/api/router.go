@@ -1,7 +1,11 @@
 package api
 
 import (
+	"io/fs"
 	"net/http"
+	"os"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -17,6 +21,7 @@ type ApiConfig struct {
 	DB             *database.Queries
 	TokenSecret    string
 	UploadDir      string
+	StaticDir      string
 	AllowedOrigins []string
 	CookieSecure   bool
 }
@@ -54,9 +59,14 @@ func (cfg *ApiConfig) Router() http.Handler {
 	uploadLimiter := appmw.RateLimitByUser(20, time.Minute)
 	apiLimiter := appmw.RateLimitByUser(100, time.Minute)
 
-	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("OK"))
 	})
+	if cfg.StaticDir == "" {
+		r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("OK"))
+		})
+	}
 	r.Handle("/uploads/*", http.StripPrefix("/uploads/", store.FileServer()))
 
 	r.Route("/api/auth", func(r chi.Router) {
@@ -133,5 +143,40 @@ func (cfg *ApiConfig) Router() http.Handler {
 		r.Delete("/ingredients/{id}", ingredientHandler.DeleteIngredient)
 	})
 
+	if cfg.StaticDir != "" {
+		spa := spaHandler(cfg.StaticDir)
+		r.Get("/*", spa)
+		r.Head("/*", spa)
+	}
+
 	return r
+}
+
+func spaHandler(staticDir string) http.HandlerFunc {
+	fsys := os.DirFS(staticDir)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") ||
+			r.URL.Path == "/uploads" || strings.HasPrefix(r.URL.Path, "/uploads/") {
+			http.NotFound(w, r)
+			return
+		}
+
+		reqPath := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if reqPath != "" && reqPath != "index.html" {
+			if info, err := fs.Stat(fsys, reqPath); err == nil && !info.IsDir() {
+				if strings.HasPrefix(reqPath, "assets/") {
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				http.ServeFileFS(w, r, fsys, reqPath)
+				return
+			}
+			if strings.HasPrefix(reqPath, "assets/") {
+				http.NotFound(w, r)
+				return
+			}
+		}
+
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, fsys, "index.html")
+	}
 }

@@ -52,6 +52,7 @@ func main() {
 	}
 
 	uploadDir := os.Getenv("UPLOAD_DIR")
+	staticDir := os.Getenv("STATIC_DIR")
 	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
 	cookieSecure := strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE"))) != "false"
 
@@ -61,6 +62,7 @@ func main() {
 		DB:             dbQueries,
 		TokenSecret:    tokenSecret,
 		UploadDir:      uploadDir,
+		StaticDir:      staticDir,
 		AllowedOrigins: allowedOrigins,
 		CookieSecure:   cookieSecure,
 	}
