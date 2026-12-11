@@ -50,6 +50,10 @@ func (h *IngredientHandler) CreateIngredient(w http.ResponseWriter, r *http.Requ
 		response.RespondWithError(w, r, http.StatusBadRequest, err.Error(), err)
 		return
 	}
+	if params.Protein+params.Fat+params.Carbohydrates > 100.0 {
+		response.RespondWithError(w, r, http.StatusBadRequest, "sum of macronutrients cannot exceed 100g per 100g", nil)
+		return
+	}
 
 	ingredient, err := h.DB.CreateIngredient(r.Context(), database.CreateIngredientParams{
 		Name:          params.Name,
@@ -136,6 +140,10 @@ func (h *IngredientHandler) UpdateIngredient(w http.ResponseWriter, r *http.Requ
 	params := IngredientRequest{}
 	if err := request.DecodeJSON(w, r, &params); err != nil {
 		response.RespondWithError(w, r, http.StatusBadRequest, err.Error(), err)
+		return
+	}
+	if params.Protein+params.Fat+params.Carbohydrates > 100.0 {
+		response.RespondWithError(w, r, http.StatusBadRequest, "sum of macronutrients cannot exceed 100g per 100g", nil)
 		return
 	}
 
