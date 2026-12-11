@@ -7,7 +7,10 @@ RUN npm run build
 
 FROM golang:1.27-alpine AS go-builder
 WORKDIR /src
-RUN CGO_ENABLED=0 GOBIN=/out go install github.com/pressly/goose/v3/cmd/goose@latest
+RUN CGO_ENABLED=0 GOBIN=/out go install \
+	-tags='no_azuresql no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb' \
+	-trimpath -ldflags="-s -w" \
+ 	github.com/pressly/goose/v3/cmd/goose@latest
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
